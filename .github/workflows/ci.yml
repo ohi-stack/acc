@@ -80,6 +80,9 @@ jobs:
       - name: Built runtime smoke test
         run: npm run test:smoke
 
+      - name: Safe startup diagnostics
+        run: node scripts/startup-error-contract.mjs
+
       - name: Production API authentication contract
         run: npm run test:auth
 
