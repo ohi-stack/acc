@@ -14,10 +14,18 @@ if (process.env.NODE_ENV !== 'production') failures.push('NODE_ENV must be produ
 const version = requireValue('ACC_VERSION');
 if (version && version !== '1.4.0') failures.push(`ACC_VERSION must be 1.4.0; received ${version}`);
 
-const postgres = requireValue('POSTGRES_URL');
-if (postgres) {
-  if (!/^postgres(?:ql)?:\/\//i.test(postgres)) failures.push('POSTGRES_URL must be PostgreSQL');
-  if (/(?:localhost|127\.0\.0\.1)/i.test(postgres)) failures.push('POSTGRES_URL must not point to a local database in production');
+const dialect = process.env.DATABASE_DIALECT || 'postgres';
+if (!['postgres', 'mysql'].includes(dialect)) failures.push('DATABASE_DIALECT must be postgres or mysql');
+if (dialect === 'mysql') {
+  for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD']) requireValue(key);
+  const port = Number(process.env.DB_PORT || 3306);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) failures.push('DB_PORT must be a valid TCP port');
+} else {
+  const postgres = requireValue('POSTGRES_URL');
+  if (postgres) {
+    if (!/^postgres(?:ql)?:\/\//i.test(postgres)) failures.push('POSTGRES_URL must be PostgreSQL');
+    if (/(?:localhost|127\.0\.0\.1)/i.test(postgres)) failures.push('POSTGRES_URL must not point to a local database in production');
+  }
 }
 
 const apiKey = requireValue('API_KEY');
@@ -32,7 +40,7 @@ const cors = requireValue('ALLOW_CORS_ORIGIN');
 if (cors === '*') failures.push('ALLOW_CORS_ORIGIN cannot be wildcard in production');
 if (String(process.env.ACC_SEED_BASELINE || 'false').toLowerCase() === 'true') failures.push('ACC_SEED_BASELINE must be false in production');
 
-for (const artifact of ['dist/index.js', 'dist/db/schema.sql', 'public/bundle.js', 'public/index.html']) {
+for (const artifact of ['dist/index.js', dialect === 'mysql' ? 'dist/db/schema.mysql.sql' : 'dist/db/schema.sql', 'public/bundle.js', 'public/index.html']) {
   if (!fs.existsSync(artifact)) failures.push(`required build artifact missing: ${artifact}`);
 }
 
@@ -47,7 +55,7 @@ console.log(JSON.stringify({
   service: 'OHI-ACC',
   version,
   node: process.version,
-  productionDatabase: 'configured-remote-postgresql',
+  productionDatabase: dialect === 'mysql' ? 'configured-mysql-mariadb' : 'configured-remote-postgresql',
   apiAuthenticationRequired: true,
   authorityIdentityServerBound: true,
   corsRestricted: true,

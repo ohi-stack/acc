@@ -155,7 +155,7 @@ GitHub Issue
 - OEG execution bridge configuration
 - OSCC/OCP integration points
 - Redis connectivity
-- PostgreSQL connectivity
+- PostgreSQL and Hostinger MySQL/MariaDB connectivity
 - Health and readiness endpoints
 - Docker and Docker Compose support
 - PM2 ecosystem configuration
@@ -241,3 +241,7 @@ This repository follows the shared model-agnostic synthesis, OIPS portability, a
 - **Public platform:** `ohi-stack/quantumohi-platform`, `https://quantumohi.com`; it may link authorized users to ACC, but must not embed privileged operator controls in its public UI.
 
 Integration follows `intake → validate → execute → verify → log → output`, with an explicit OCP authorization gate before privileged execution. Use versioned service contracts and tenant-scoped configuration. This repository alignment is not proof of live connectivity or deployment.
+
+## Hostinger managed database deployment
+
+For a database included with Hostinger Cloud hosting, use `DATABASE_DIALECT=mysql` and the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values supplied by Hostinger. See [Hostinger MySQL deployment](docs/HOSTINGER-MYSQL.md). PostgreSQL remains supported with the default dialect.

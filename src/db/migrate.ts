@@ -6,7 +6,7 @@ import { ALL_CANONICAL_AGENTS } from '../core/canonical-registry';
 
 export async function runMigrations(): Promise<void> {
   const db = await getDatabase();
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const schemaPath = path.resolve(__dirname, db.dialect?.() === 'mysql' ? 'schema.mysql.sql' : 'schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf-8');
 
   logger.info('Running database migrations from schema.sql');

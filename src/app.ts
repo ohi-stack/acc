@@ -36,7 +36,8 @@ export function createApp() {
   app.get(['/ready', '/readyz'], async (_req: Request, res: Response) => {
     const database = await postgresHealth();
     const remoteRequired = env.NODE_ENV === 'production';
-    const remoteSatisfied = !remoteRequired || database.details === 'Remote PostgreSQL';
+    const expectedDatabase = env.DATABASE_DIALECT === 'mysql' ? 'MySQL/MariaDB' : 'Remote PostgreSQL';
+    const remoteSatisfied = !remoteRequired || database.details === expectedDatabase;
     const ready = database.status === 'Healthy' && remoteSatisfied;
     res.status(ready ? 200 : 503).json({
       status: ready ? 'ready' : 'not_ready',
@@ -44,7 +45,9 @@ export function createApp() {
       version: env.ACC_VERSION,
       environment: env.NODE_ENV,
       dependencies: { database },
-      productionRemoteDatabaseRequired: remoteRequired,
+      productionRemoteDatabaseRequired: remoteRequired && env.DATABASE_DIALECT === 'postgres',
+      productionDurableDatabaseRequired: remoteRequired,
+      databaseDialect: env.DATABASE_DIALECT,
       timestamp: new Date().toISOString()
     });
   });

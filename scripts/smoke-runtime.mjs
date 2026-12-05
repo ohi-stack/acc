@@ -6,6 +6,7 @@ const child = spawn(process.execPath, ['dist/index.js'], {
   env: {
     ...process.env,
     NODE_ENV: 'test',
+    DATABASE_DIALECT: 'postgres',
     PORT: String(port),
     ACC_VERSION: '1.4.0',
     POSTGRES_URL: 'postgres://postgres:postgres@127.0.0.1:5432/acc-smoke',

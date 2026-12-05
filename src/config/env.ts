@@ -13,6 +13,12 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.string().default('info'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   POSTGRES_URL: z.string().default('postgres://postgres:postgres@localhost:5432/acc'),
+  DATABASE_DIALECT: z.enum(['postgres', 'mysql']).default('postgres'),
+  DB_HOST: z.string().default('127.0.0.1'),
+  DB_PORT: z.coerce.number().int().positive().max(65535).default(3306),
+  DB_NAME: z.string().default(''),
+  DB_USER: z.string().default(''),
+  DB_PASSWORD: z.string().default(''),
   DATABASE_SSL: z.string().default('false').transform((v: string) => v === 'true'),
   QUEUE_NAME: z.string().default('acc-tasks'),
   ALLOW_CORS_ORIGIN: z.string().default('*'),
@@ -24,7 +30,11 @@ const EnvSchema = z.object({
   if (value.NODE_ENV !== 'production') return;
 
   const localPostgres = /(?:localhost|127\.0\.0\.1)/i.test(value.POSTGRES_URL);
-  if (!/^postgres(?:ql)?:\/\//i.test(value.POSTGRES_URL) || localPostgres) {
+  if (value.DATABASE_DIALECT === 'mysql') {
+    for (const key of ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'] as const) {
+      if (!value[key].trim()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `Production MySQL requires ${key}.` });
+    }
+  } else if (!/^postgres(?:ql)?:\/\//i.test(value.POSTGRES_URL) || localPostgres) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['POSTGRES_URL'], message: 'Production requires a non-local PostgreSQL URL.' });
   }
   if (value.ALLOW_CORS_ORIGIN.trim() === '*') {
