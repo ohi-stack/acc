@@ -7,7 +7,7 @@ import { runMigrations } from './db/migrate';
 import { runProductionMigrations } from './db/migrate-production';
 import { env } from './config/env';
 import { logger } from './utils/logger';
-import { startupErrorCode } from './utils/startup-error';
+import { startupErrorSummary } from './utils/startup-error';
 
 dotenv.config();
 
@@ -33,7 +33,7 @@ async function bootstrap(): Promise<void> {
     else await runMigrations();
     logger.info('Database migration stage completed');
   } catch (error) {
-    logger.error(`Database initialization failed [${startupErrorCode(error)}]`);
+    logger.error(`Database initialization failed [${startupErrorSummary(error)}]`);
     if (env.NODE_ENV === 'production') throw error;
   }
 
@@ -61,6 +61,6 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((error) => {
-  logger.error(`Fatal error starting ACC [${startupErrorCode(error)}]`);
+  logger.error(`Fatal error starting ACC [${startupErrorSummary(error)}]`);
   process.exit(1);
 });

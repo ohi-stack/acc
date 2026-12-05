@@ -33,6 +33,8 @@ Connection failures stop startup. MySQL never falls back to PGlite. `/ready` rep
 
 Startup failures include a bounded driver error code in the main log message, for example `ER_ACCESS_DENIED_ERROR` or `ECONNREFUSED`. This works with hosting viewers that discard structured log fields. Driver messages, SQL, and credentials are excluded from these startup error logs.
 
+For MySQL login rejection, the fixed driver error format also supplies the validated username, source host, and whether a password was sent. These fields distinguish an unexpected runtime account or host from a rejected password; they never include the password itself.
+
 Run `npm test` under Node.js 22. For the real MariaDB runtime test, supply credentials for a new isolated database whose name starts with `acc_test_`, then run `npm run test:mysql`. The test writes fixtures and verifies production authentication, JSON, task/event persistence, audit identity, case-insensitive search, repeated migrations and state after an app restart. Never target a production database.
 
 The build also supports `NODE_ENV=production npm ci --omit=dev`: compilation type definitions are installed with production dependencies because Hostinger runs the build during `postinstall`. The committed npm lockfile keeps this deployment reproducible.
