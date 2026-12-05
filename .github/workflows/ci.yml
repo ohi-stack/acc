@@ -10,6 +10,51 @@ permissions:
   contents: read
 
 jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-root-password
+          MARIADB_DATABASE: acc_test_integration
+          MARIADB_USER: acc_test
+          MARIADB_PASSWORD: ci-only-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - run: npm run test:mysql:contract
+      - run: npm run test:mysql
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_NAME: acc_test_integration
+          DB_USER: acc_test
+          DB_PASSWORD: ci-only-test-password
+      - run: npm run preflight:production
+        env:
+          NODE_ENV: production
+          DATABASE_DIALECT: mysql
+          ACC_VERSION: 1.4.0
+          DB_HOST: 127.0.0.1
+          DB_NAME: acc_test_integration
+          DB_USER: acc_test
+          DB_PASSWORD: ci-only-test-password
+          API_KEY: ci-production-contract-key-000000000001
+          ACC_OPERATOR_ID: ci-operator
+          ACC_OPERATOR_ROLE: acc_operator
+          ALLOW_CORS_ORIGIN: https://acc.onegodian.com
+          ACC_SEED_BASELINE: 'false'
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15

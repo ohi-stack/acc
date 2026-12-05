@@ -4,17 +4,30 @@ import { PGlite } from '@electric-sql/pglite';
 import { Pool } from 'pg';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
+import { createMysqlDatabase } from './mysql';
 
 export interface DatabaseClient {
   query<T = any>(sql: string, params?: any[]): Promise<{ rows: T[] }>;
   close(): Promise<void>;
   isRemote(): boolean;
+  dialect?(): 'postgres' | 'mysql';
 }
 
 let dbInstance: DatabaseClient | null = null;
 
 export async function getDatabase(): Promise<DatabaseClient> {
   if (dbInstance) return dbInstance;
+
+  if (env.DATABASE_DIALECT === 'mysql') {
+    // Hostinger's managed MariaDB is reached at loopback from the Node app.
+    // Failure must never fall back to development storage.
+    dbInstance = await createMysqlDatabase({ host: env.DB_HOST, port: env.DB_PORT,
+      database: env.DB_NAME, user: env.DB_USER, password: env.DB_PASSWORD,
+      connectionLimit: Number(process.env.ACC_DB_POOL_MAX || 5),
+      connectTimeout: Number(process.env.ACC_DB_CONNECT_TIMEOUT_MS || 10000), ssl: env.DATABASE_SSL });
+    logger.info('Connected to configured MySQL/MariaDB database');
+    return dbInstance;
+  }
 
   // Prioritize Cloud SQL if environment variables are present (Object Method)
   if (process.env.SQL_HOST && process.env.SQL_USER && process.env.SQL_DB_NAME) {
@@ -120,7 +133,7 @@ export async function postgresHealth(): Promise<{ status: 'Healthy' | 'Degraded'
     return {
       status: 'Healthy',
       latencyMs: Date.now() - start,
-      details: db.isRemote() ? 'Remote PostgreSQL' : 'Local PGlite (development/test only)'
+      details: db.dialect?.() === 'mysql' ? 'MySQL/MariaDB' : db.isRemote() ? 'Remote PostgreSQL' : 'Local PGlite (development/test only)'
     };
   } catch (err: any) {
     return {

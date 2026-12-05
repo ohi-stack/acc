@@ -9,9 +9,9 @@ import { logger } from '../utils/logger';
  */
 export async function runProductionMigrations(): Promise<void> {
   const db = await getDatabase();
-  if (!db.isRemote()) throw new Error('production_remote_postgresql_required');
+  if (!db.isRemote()) throw new Error('production_durable_database_required');
 
-  const schemaPath = path.resolve(__dirname, 'schema.sql');
+  const schemaPath = path.resolve(__dirname, db.dialect?.() === 'mysql' ? 'schema.mysql.sql' : 'schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf-8');
   const statements = sql
     .split(/;\s*$/m)

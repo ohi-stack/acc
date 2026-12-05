@@ -1,4 +1,5 @@
 process.env.NODE_ENV = 'production';
+process.env.DATABASE_DIALECT = 'postgres';
 process.env.ACC_VERSION = '1.4.0';
 process.env.POSTGRES_URL = 'postgresql://acc:placeholder@db.example.invalid:5432/acc';
 process.env.DATABASE_SSL = 'true';
