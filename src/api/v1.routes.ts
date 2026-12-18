@@ -1,10 +1,11 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { pgPool } from '../db/postgres';
 import { taskService } from '../services/TaskService';
 import { executionService } from '../services/ExecutionService';
-import { authorityService, AuthorityRole } from '../services/AuthorityService';
+import { authorityService } from '../services/AuthorityService';
+import { canAccessConsole, requireHumanAdministrator } from '../middleware/api-auth';
 import { approvalService } from '../services/ApprovalService';
 import { auditService } from '../services/AuditService';
 import { healthService } from '../services/HealthService';
@@ -15,13 +16,20 @@ import { ALL_CANONICAL_AGENTS, SOVEREIGN_APPLICATION_MODULES } from '../core/can
 
 export const v1Router = Router();
 
-// Middleware: Extract operator header or default to super_admin
-v1Router.use((req: Request, _res: Response, next: NextFunction) => {
-  const role = (req.headers['x-acc-role'] as AuthorityRole) || 'super_admin';
-  const actorId = (req.headers['x-acc-actor'] as string) || 'onegodian_admin';
-  (req as any).actor = { actorId, role };
-  next();
+// The application mounts this router behind apiAuth. Only the session summary
+// is available to approved non-admin members or the optional machine identity.
+v1Router.get('/session', (req, res) => {
+  if (!req.actor) {
+    res.status(401).json({ success: false, error: 'Unauthorized' });
+    return;
+  }
+  const { actorId, role, kind } = req.actor;
+  res.json({ success: true, data: { actorId, role, kind, canAccessConsole: canAccessConsole(req.actor) } });
 });
+
+// All current operational resources are global. Deny non-admins before handlers
+// can read or mutate any workspace data; new routes inherit this default.
+v1Router.use(requireHumanAdministrator);
 
 /* =========================================================================
    1. AGENTS API (/api/v1/agents)
@@ -170,7 +178,7 @@ v1Router.post('/agents', async (req, res, next) => {
       ]
     );
 
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     await auditService.record({
       actorType: 'human',
       actorId: actor.actorId,
@@ -206,7 +214,7 @@ v1Router.post('/agents/:id/status', async (req, res, next) => {
       return;
     }
 
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     await auditService.record({
       actorType: 'human',
       actorId: actor.actorId,
@@ -281,7 +289,7 @@ const CreateTaskSchema = z.object({
 v1Router.post('/tasks', async (req, res, next) => {
   try {
     const body = CreateTaskSchema.parse(req.body);
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     const task = await taskService.createTask({
       type: body.type,
       payload: body.payload,
@@ -350,7 +358,7 @@ v1Router.post('/executions/run', async (req, res, next) => {
       riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional()
     }).parse(req.body);
 
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     const result = await executionService.executeTask({
       taskId,
       actorId: actor.actorId,
@@ -395,7 +403,7 @@ v1Router.post('/approvals/:id/decide', async (req, res, next) => {
       reason: z.string().optional()
     }).parse(req.body);
 
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     const updated = await approvalService.decide({
       approvalId: req.params.id,
       decision,
@@ -720,7 +728,7 @@ v1Router.post('/command/execute', async (req, res, next) => {
       riskClassification: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('LOW')
     }).parse(req.body);
 
-    const actor = (req as any).actor;
+    const actor = req.actor!;
     logger.info({ objective, actor: actor.actorId }, 'Executing structured command plan');
 
     // 1. Create primary task
@@ -761,7 +769,7 @@ v1Router.post('/command/dispatch', async (req, res, next) => {
     }).parse(req.body);
 
     const targetObjective = command || objective || 'Run operational audit probe';
-    const actor = (req as any).actor;
+    const actor = req.actor!;
 
     logger.info({ targetObjective, actor: actor.actorId }, 'Dispatching command objective');
 
@@ -809,4 +817,9 @@ v1Router.post('/council/run', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+// Unknown private API paths must not fall through to the HTML shell.
+v1Router.use((_req, res) => {
+  res.status(404).json({ success: false, error: 'Not found' });
 });

@@ -245,3 +245,11 @@ Integration follows `intake → validate → execute → verify → log → outp
 ## Hostinger managed database deployment
 
 For a database included with Hostinger Cloud hosting, use `DATABASE_DIALECT=mysql` and the `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` values supplied by Hostinger. See [Hostinger MySQL deployment](docs/HOSTINGER-MYSQL.md). PostgreSQL remains supported with the default dialect.
+
+## SEC-004 identity and access review
+
+The proposed authentication boundary and staging prerequisites are documented in
+[SEC-004 authentication](docs/SEC-004-AUTHENTICATION.md). Production requires
+an explicitly configured Firebase administrator UID mapping; legacy machine
+credentials are optional, disabled by default, and session-only. Do not deploy
+without a verified administrator session and compatibility review.

@@ -1,24 +1,14 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { 
-  User, 
-  signInWithPopup, 
-  signOut as firebaseSignOut, 
-  onAuthStateChanged,
-  getIdToken
+import {
+  User, signInWithPopup, signOut as firebaseSignOut, onIdTokenChanged
 } from 'firebase/auth';
-import { 
-  doc, 
-  setDoc, 
-  getDoc,
-  serverTimestamp 
-} from 'firebase/firestore';
-import { auth, db, googleAuthProvider, testFirestoreConnection, handleFirestoreError, OperationType } from '../../lib/firebase';
-import { setAuthToken } from '../api';
+import { auth, googleAuthProvider } from '../../lib/firebase';
+import { api, OperatorSession } from '../api';
 
 interface FirebaseContextType {
   user: User | null;
+  session: OperatorSession | null;
   loading: boolean;
-  isFirebaseReady: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   error: string | null;
@@ -28,96 +18,76 @@ const FirebaseContext = createContext<FirebaseContextType | undefined>(undefined
 
 export const FirebaseProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<OperatorSession | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isFirebaseReady, setIsFirebaseReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Validate Firestore Connection on Boot (SKILL Mandatory Requirement)
   useEffect(() => {
-    let isMounted = true;
-    testFirestoreConnection().then((connected) => {
-      if (isMounted) {
-        setIsFirebaseReady(connected);
+    let active = true;
+    let generation = 0;
+    let currentUid: string | undefined;
+    const refresh = async (currentUser: User | null, changed: boolean) => {
+      const request = ++generation;
+      if (changed || currentUid !== currentUser?.uid) {
+        currentUid = currentUser?.uid;
+        setSession(null);
+        setLoading(true);
       }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Listen for Auth changes
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
-      if (currentUser) {
-        try {
-          const token = await getIdToken(currentUser);
-          setAuthToken(token);
-
-          // Sync user profile to Firestore
-          const userDocRef = doc(db, 'users', currentUser.uid);
-          const userSnap = await getDoc(userDocRef).catch((err) => {
-            // Non-blocking on initial get
-            console.warn('Initial profile lookup:', err?.message);
-            return null;
-          });
-
-          if (!userSnap || !userSnap.exists()) {
-            await setDoc(userDocRef, {
-              uid: currentUser.uid,
-              email: currentUser.email || 'operator@onegodian.com',
-              displayName: currentUser.displayName || 'Authorized ACC Operator',
-              role: currentUser.email === 'onegodianone@gmail.com' ? 'super_admin' : 'acc_operator',
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp()
-            }).catch((err) => {
-              handleFirestoreError(err, OperationType.WRITE, `users/${currentUser.uid}`);
-            });
-          }
-        } catch (err: any) {
-          console.error('Firebase Auth Token/Firestore Sync Error:', err);
-        }
-      } else {
-        setAuthToken(null);
+      setError(null);
+      if (!currentUser) {
+        setSession(null);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+      try {
+        // Firebase authentication alone is not ACC authorization. Ask the server
+        // on initial sign-in, refresh and focus; it resolves the trusted identity.
+        const next = await api.getSession();
+        if (active && request === generation && next.kind === 'human' && next.actorId === currentUser.uid) {
+          setSession(next);
+          setLoading(false);
+        } else if (active && request === generation) {
+          setSession(null);
+          setError('ACC could not verify the session.');
+          setLoading(false);
+        }
+      } catch {
+        if (active && request === generation) {
+          setSession(null);
+          setError('This account is not authorized for ACC, or the identity service is unavailable.');
+          setLoading(false);
+        }
+      }
+    };
+    const unsubscribe = onIdTokenChanged(auth, current => { void refresh(current, true); });
+    const refreshIfSignedIn = () => {
+      if (auth.currentUser) void refresh(auth.currentUser, false);
+    };
+    const timer = window.setInterval(refreshIfSignedIn, 60000);
+    window.addEventListener('focus', refreshIfSignedIn);
+    return () => {
+      active = false;
+      generation++;
+      unsubscribe();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshIfSignedIn);
+    };
   }, []);
 
   const signInWithGoogle = async () => {
     setError(null);
-    try {
-      await signInWithPopup(auth, googleAuthProvider);
-    } catch (err: any) {
-      console.error('Google Sign-In failed:', err);
-      setError(err?.message || 'Google Sign-In failed');
-    }
+    try { await signInWithPopup(auth, googleAuthProvider); }
+    catch { setError('Sign-in failed. Please try again.'); }
   };
 
   const signOut = async () => {
-    setError(null);
-    try {
-      await firebaseSignOut(auth);
-      setAuthToken(null);
-    } catch (err: any) {
-      console.error('Sign out failed:', err);
-      setError(err?.message || 'Sign-out failed');
-    }
+    try { await firebaseSignOut(auth); }
+    catch { setError('Sign-out failed. Please try again.'); }
   };
 
   return (
-    <FirebaseContext.Provider
-      value={{
-        user,
-        loading,
-        isFirebaseReady,
-        signInWithGoogle,
-        signOut,
-        error,
-      }}
-    >
+    <FirebaseContext.Provider value={{ user, session, loading, signInWithGoogle, signOut, error }}>
       {children}
     </FirebaseContext.Provider>
   );
@@ -125,8 +95,6 @@ export const FirebaseProvider: React.FC<{ children: ReactNode }> = ({ children }
 
 export const useFirebase = () => {
   const context = useContext(FirebaseContext);
-  if (!context) {
-    throw new Error('useFirebase must be used within a FirebaseProvider');
-  }
+  if (!context) throw new Error('useFirebase must be used within a FirebaseProvider');
   return context;
 };

@@ -28,8 +28,9 @@ import { AuditView } from './views/AuditView';
 import { SystemHealthView } from './views/SystemHealthView';
 import { DocsView, SettingsView, AccountView } from './views/DocsSettingsAccountView';
 import { api } from './api';
+import { useFirebase } from './context/FirebaseContext';
 
-export const App: React.FC = () => {
+const AuthorizedConsole: React.FC = () => {
   const [currentRoute, setCurrentRoute] = useState<string>(() => {
     const p = window.location.pathname;
     return p === '/' ? '/console/dashboard' : p;
@@ -247,5 +248,39 @@ export const App: React.FC = () => {
         onNavigate={navigate}
       />
     </div>
+  );
+};
+
+// Unauthenticated, unapproved and account-only users never mount the private
+// console or its data-fetching views. API authorization is separately enforced.
+export const App: React.FC = () => {
+  const { user, session, loading, error, signInWithGoogle, signOut } = useFirebase();
+  if (!loading && session?.canAccessConsole && session.actorId === user?.uid) {
+    return <AuthorizedConsole key={session.actorId} />;
+  }
+  return (
+    <main className="min-h-screen bg-[#070b14] text-slate-100 flex items-center justify-center p-5">
+      <section className="w-full max-w-md bg-[#0d1322] border border-[#1e293b] rounded-xl p-7 space-y-5" aria-labelledby="acc-access-title">
+        <ShieldCheck className="w-8 h-8 text-[#d4af37]" aria-hidden="true" />
+        <h1 id="acc-access-title" className="text-xl font-bold">OHI-ACC™ — Agent Command Console</h1>
+        {loading ? (
+          <p role="status" className="text-slate-400">Verifying your session…</p>
+        ) : user ? (
+          <>
+            <p className="text-sm text-slate-300 break-words">{user.email || 'Signed-in account'}</p>
+            {session && <p className="text-sm text-slate-300">Account role: <strong>{session.role}</strong></p>}
+            <p className="text-sm text-slate-300">The private operator console requires an approved administrator identity.</p>
+            {error && <p role="alert" className="text-amber-300 text-sm">{error}</p>}
+            <button onClick={() => void signOut()} className="w-full px-4 py-3 rounded-lg border border-[#d4af37]/50 text-[#d4af37] focus-visible:outline focus-visible:outline-2">Sign out</button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-slate-300">Sign in using your authorized Google account.</p>
+            {error && <p role="alert" className="text-amber-300 text-sm">{error}</p>}
+            <button onClick={() => void signInWithGoogle()} className="w-full px-4 py-3 bg-[#d4af37] text-[#070b14] font-semibold rounded-lg focus-visible:outline focus-visible:outline-2">Sign in with Google</button>
+          </>
+        )}
+      </section>
+    </main>
   );
 };

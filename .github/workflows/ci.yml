@@ -50,9 +50,8 @@ jobs:
           DB_NAME: acc_test_integration
           DB_USER: acc_test
           DB_PASSWORD: ci-only-test-password
-          API_KEY: ci-production-contract-key-000000000001
-          ACC_OPERATOR_ID: ci-operator
-          ACC_OPERATOR_ROLE: acc_operator
+          ACC_FIREBASE_MEMBERS_JSON: '{"ci-admin":"super_admin"}'
+          ACC_LEGACY_SERVICE_ENABLED: 'false'
           ALLOW_CORS_ORIGIN: https://acc.onegodian.com
           ACC_SEED_BASELINE: 'false'
   validate:
@@ -93,8 +92,7 @@ jobs:
           POSTGRES_URL: postgresql://acc:placeholder@db.example.invalid:5432/acc
           DATABASE_SSL: 'true'
           ALLOW_CORS_ORIGIN: https://acc.onegodian.com
-          API_KEY: ci-production-contract-key-000000000001
-          ACC_OPERATOR_ID: ci-operator
-          ACC_OPERATOR_ROLE: acc_operator
+          ACC_FIREBASE_MEMBERS_JSON: '{"ci-admin":"super_admin"}'
+          ACC_LEGACY_SERVICE_ENABLED: 'false'
           ACC_SEED_BASELINE: 'false'
         run: npm run preflight:production

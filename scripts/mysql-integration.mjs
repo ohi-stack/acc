@@ -9,12 +9,12 @@ assert.match(process.env.DB_NAME || '', /^acc_test_[a-z0-9_]+$/, 'Use an isolate
 const port = Number(process.env.ACC_MYSQL_TEST_PORT || 3299);
 const key = crypto.randomBytes(32).toString('hex');
 const runtimeEnv = { ...process.env, NODE_ENV: 'production', DATABASE_DIALECT: 'mysql', DATABASE_SSL: 'false',
-  PORT: String(port), ACC_VERSION: '1.4.0', API_KEY: key, ACC_OPERATOR_ID: 'mysql-test-operator',
-  ACC_OPERATOR_ROLE: 'acc_operator', ALLOW_CORS_ORIGIN: `http://127.0.0.1:${port}`, ACC_SEED_BASELINE: 'false' };
+  PORT: String(port), ACC_VERSION: '1.4.0', ACC_MYSQL_FIXTURE_TOKEN: key,
+  ACC_FIREBASE_MEMBERS_JSON: JSON.stringify({ 'mysql-test-operator': 'super_admin' }), ACC_LEGACY_SERVICE_ENABLED: 'false', ALLOW_CORS_ORIGIN: `http://127.0.0.1:${port}`, ACC_SEED_BASELINE: 'false' };
 let child;
 let logs = '';
 function start() {
-  child = spawn(process.execPath, ['dist/index.js'], { env: runtimeEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+  child = spawn(process.execPath, ['scripts/mysql-auth-fixture.mjs'], { env: runtimeEnv, stdio: ['ignore', 'pipe', 'pipe'] });
   child.stdout.on('data', chunk => { logs += chunk; });
   child.stderr.on('data', chunk => { logs += chunk; });
 }
@@ -87,7 +87,7 @@ try {
   const cancelled = await request(`/tasks/${task.id}/cancel`, 'POST', { reason: 'Integration test completed' });
   assert.equal(cancelled.status, 'CANCELLED');
   console.log(JSON.stringify({ status: 'PASS', dialect: 'mysql', tables: 17, jsonRoundTrip: true,
-    parameterBinding: true, caseInsensitiveSearch: true, productionAuth: true, auditIdentity: true,
+    parameterBinding: true, caseInsensitiveSearch: true, authRouterWithInjectedVerifier: true, liveFirebaseVerification: false, auditIdentity: true,
     repeatedMigrations: true, upserts: true, failedMutationRollback: true, restartPersistence: true, productionClaim: false }, null, 2));
 } catch (error) {
   console.error(logs);
