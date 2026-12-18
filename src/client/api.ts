@@ -1,30 +1,22 @@
 import { Agent, Task, Execution, ApprovalRequest, Workflow, ProviderItem, ConnectionItem, DeploymentItem, VerificationItem, AuditRecordItem, SovereignApplicationModule } from './types';
 
-let currentActor = 'onegodian_admin';
-let currentRole = 'super_admin';
-let currentAuthToken: string | null = null;
+import { auth } from '../lib/firebase';
 
-export function setAuthToken(token: string | null) {
-  currentAuthToken = token;
-}
-
-export function setOperator(actor: string, role: string) {
-  currentActor = actor;
-  currentRole = role;
-}
-
-export function getOperator() {
-  return { actor: currentActor, role: currentRole };
+export interface OperatorSession {
+  actorId: string;
+  role: 'super_admin' | 'domain_lead' | 'acc_operator' | 'observer';
+  kind: 'human' | 'service';
+  canAccessConsole: boolean;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set('Content-Type', 'application/json');
-  headers.set('x-acc-actor', currentActor);
-  headers.set('x-acc-role', currentRole);
-  if (currentAuthToken) {
-    headers.set('Authorization', `Bearer ${currentAuthToken}`);
-  }
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required');
+  const token = await user.getIdToken();
+  if (auth.currentUser?.uid !== user.uid) throw new Error('Session changed');
+  headers.set('Authorization', `Bearer ${token}`);
 
   const res = await fetch(path, {
     ...options,
@@ -45,6 +37,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  getSession: () => request<OperatorSession>('/api/v1/session'),
   // Agents
   getAgents: (classification?: string) => {
     const q = classification ? `?classification=${encodeURIComponent(classification)}` : '';

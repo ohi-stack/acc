@@ -1,50 +1,102 @@
 import crypto from 'crypto';
-import { Request, Response, NextFunction } from 'express';
-import { env } from '../config/env';
+import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { DecodedIdToken } from 'firebase-admin/auth';
+import { env, ConfiguredAuthorityRole } from '../config/env';
 
-function presentedApiKey(req: Request): string {
-  const direct = String(req.headers['x-acc-key'] || '').trim();
-  if (direct) return direct;
-  const authorization = String(req.headers.authorization || '').trim();
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  return match ? match[1].trim() : '';
+export interface AuthenticatedActor {
+  actorId: string;
+  role: ConfiguredAuthorityRole;
+  kind: 'human' | 'service';
 }
+
+declare global {
+  namespace Express {
+    interface Request {
+      actor?: AuthenticatedActor;
+    }
+  }
+}
+
+export type VerifyIdToken = (token: string, checkRevoked: true) => Promise<DecodedIdToken>;
+
+const verifyFirebaseToken: VerifyIdToken = async (token, checkRevoked) => {
+  // The Admin SDK binds the issuer and audience to the configured Firebase project,
+  // checks the signature and token lifetime, and checks revocation/disabled users.
+  const { adminAuth } = await import('../lib/firebase-admin');
+  return adminAuth.verifyIdToken(token, checkRevoked);
+};
 
 function constantTimeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  if (left.length !== right.length) return false;
-  return crypto.timingSafeEqual(left, right);
+  const hash = (value: string) => crypto.createHash('sha256').update(value).digest();
+  return crypto.timingSafeEqual(hash(a), hash(b));
 }
 
-export function apiAuth(req: Request, res: Response, next: NextFunction): void {
-  if (env.NODE_ENV !== 'production') {
-    const headerRole = String(req.headers['x-acc-role'] || '').trim();
-    const role = ['super_admin', 'domain_lead', 'acc_operator', 'observer'].includes(headerRole)
-      ? headerRole
-      : 'acc_operator';
-    const actorId = String(req.headers['x-acc-actor'] || 'local-operator');
-    req.headers['x-acc-role'] = role;
-    req.headers['x-acc-actor'] = actorId;
-    (req as any).actor = { actorId, role };
+function bindActor(req: Request, actor: AuthenticatedActor): void {
+  req.actor = actor;
+  // Never propagate caller-selected authority.
+  delete req.headers['x-acc-role'];
+  delete req.headers['x-acc-actor'];
+}
+
+export function canAccessConsole(actor?: AuthenticatedActor): boolean {
+  // ACC v1 resources are a single private workspace with no per-object tenancy.
+  // Until scoped ownership exists, no general account or service receives its data.
+  return actor?.kind === 'human' && actor.role === 'super_admin';
+}
+
+export function createApiAuth(verifyIdToken: VerifyIdToken = verifyFirebaseToken): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    delete req.actor;
+    delete req.headers['x-acc-role'];
+    delete req.headers['x-acc-actor'];
+    res.setHeader('Cache-Control', 'no-store');
+
+    const direct = req.headers['x-acc-key'];
+    const authorization = req.headers.authorization;
+    const match = typeof authorization === 'string' ? authorization.match(/^Bearer ([^\s,]+)$/i) : null;
+    const bearer = match?.[1];
+    const denied = () => res.status(401).json({ success: false, error: 'Unauthorized' });
+    // Reject ambiguous credentials rather than preferring one over the other.
+    if ((direct !== undefined && authorization !== undefined) ||
+        (direct !== undefined && typeof direct !== 'string') ||
+        (authorization !== undefined && !bearer)) {
+      denied(); return;
+    }
+    const supplied = typeof direct === 'string' ? direct : bearer;
+    if (!supplied || supplied.length > 16384) { denied(); return; }
+
+    if (env.ACC_LEGACY_SERVICE_ENABLED && constantTimeEqual(supplied, env.API_KEY)) {
+      bindActor(req, { actorId: env.ACC_OPERATOR_ID, role: 'observer', kind: 'service' });
+      next(); return;
+    }
+    if (direct !== undefined || !bearer) { denied(); return; }
+
+    let decoded: DecodedIdToken;
+    try {
+      decoded = await verifyIdToken(bearer, true);
+    } catch {
+      // Do not log credentials, token claims, or upstream errors containing secrets.
+      denied(); return;
+    }
+    if (!decoded.uid || decoded.email_verified !== true || decoded.firebase?.tenant ||
+        decoded.firebase?.sign_in_provider === 'anonymous') {
+      res.status(403).json({ success: false, error: 'Access denied' }); return;
+    }
+    const role = env.ACC_FIREBASE_MEMBERS_JSON.get(decoded.uid);
+    if (!role) {
+      res.status(403).json({ success: false, error: 'Access denied' }); return;
+    }
+    bindActor(req, { actorId: decoded.uid, role, kind: 'human' });
     next();
-    return;
-  }
-
-  const key = presentedApiKey(req);
-  if (!key || !constantTimeEqual(key, env.API_KEY)) {
-    res.status(401).json({ success: false, error: 'Unauthorized' });
-    return;
-  }
-
-  // Downstream legacy routing reads these headers. Overwrite them after
-  // authentication so caller-supplied values cannot self-elevate privileges
-  // or impersonate another operator.
-  req.headers['x-acc-role'] = env.ACC_OPERATOR_ROLE;
-  req.headers['x-acc-actor'] = env.ACC_OPERATOR_ID;
-  (req as any).actor = {
-    actorId: env.ACC_OPERATOR_ID,
-    role: env.ACC_OPERATOR_ROLE
   };
+}
+
+export const apiAuth = createApiAuth();
+
+export function requireHumanAdministrator(req: Request, res: Response, next: NextFunction): void {
+  if (!canAccessConsole(req.actor)) {
+    res.status(403).json({ success: false, error: 'Administrator access required' });
+    return;
+  }
   next();
 }

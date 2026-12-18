@@ -1,6 +1,6 @@
 import React from 'react';
 import { BookOpen, Settings, UserCircle, ShieldCheck, Key, Server, Database } from 'lucide-react';
-import { getOperator } from '../api';
+import { useFirebase } from '../context/FirebaseContext';
 
 export const DocsView: React.FC = () => {
   return (
@@ -85,7 +85,7 @@ export const SettingsView: React.FC = () => {
 };
 
 export const AccountView: React.FC = () => {
-  const operator = getOperator();
+  const { session: operator } = useFirebase();
   return (
     <div className="p-6 space-y-6 overflow-y-auto h-full max-w-5xl mx-auto font-mono text-xs text-slate-300">
       <div className="pb-3 border-b border-[#1e293b]">
@@ -101,15 +101,15 @@ export const AccountView: React.FC = () => {
             OP
           </div>
           <div>
-            <div className="text-slate-100 text-sm font-bold">{operator.actor}</div>
-            <div className="text-[#d4af37] font-semibold">{operator.role}</div>
+            <div className="text-slate-100 text-sm font-bold">{operator?.actorId || "Unverified"}</div>
+            <div className="text-[#d4af37] font-semibold">{operator?.role || "Unverified"}</div>
           </div>
         </div>
 
         <div className="space-y-2 text-slate-400">
-          <div>Tenant Scope: <span className="text-slate-200">global_onegodian</span></div>
+          <div>Workspace: <span className="text-slate-200">ONEGODIAN (private operator workspace)</span></div>
           <div>Canonical Domain: <span className="text-cyan-400">acc.onegodian.com</span></div>
-          <div>Security Clearance: <span className="text-emerald-400">Super Administrator (Full Root Authority)</span></div>
+          <div>Security Clearance: <span className="text-emerald-400">{operator?.canAccessConsole ? "Verified administrator" : "No console authority"}</span></div>
         </div>
       </div>
     </div>

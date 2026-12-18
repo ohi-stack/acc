@@ -1,8 +1,18 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, symlinkSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve, join } from 'node:path';
+
+const root = process.cwd();
+// Smoke data must never modify tracked runtime data or use an app database.
+const scratch = mkdtempSync(join(tmpdir(), 'acc-smoke-'));
+symlinkSync(resolve(root, 'public'), join(scratch, 'public'), 'dir');
+
 
 const port = Number(process.env.ACC_SMOKE_PORT || 3199);
 const base = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, ['dist/index.js'], {
+const child = spawn(process.execPath, [resolve(root, 'dist/index.js')], {
+  cwd: scratch,
   env: {
     ...process.env,
     NODE_ENV: 'test',
@@ -12,7 +22,10 @@ const child = spawn(process.execPath, ['dist/index.js'], {
     POSTGRES_URL: 'postgres://postgres:postgres@127.0.0.1:5432/acc-smoke',
     DATABASE_SSL: 'false',
     ALLOW_CORS_ORIGIN: 'http://127.0.0.1',
-    API_KEY: 'acc-smoke-key-not-for-production',
+    ACC_FIREBASE_MEMBERS_JSON: '{}',
+    ACC_LEGACY_SERVICE_ENABLED: 'false',
+    API_KEY: '',
+    SQL_HOST: '', SQL_USER: '', SQL_DB_NAME: '', SQL_PASSWORD: '',
     ACC_SEED_BASELINE: 'false'
   },
   stdio: ['ignore', 'pipe', 'pipe']
@@ -62,4 +75,5 @@ try {
     const timer = setTimeout(resolve, 3000);
     child.once('exit', () => { clearTimeout(timer); resolve(); });
   });
+  rmSync(scratch, { recursive: true, force: true });
 }

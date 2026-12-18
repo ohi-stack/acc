@@ -13,7 +13,6 @@ import {
   LogOut,
   User as UserIcon
 } from 'lucide-react';
-import { getOperator, setOperator } from '../api';
 import { useFirebase } from '../context/FirebaseContext';
 
 interface TopBarProps {
@@ -33,17 +32,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   isMobileMenuOpen = false,
   onToggleMobileMenu
 }) => {
-  const { user, isFirebaseReady, signInWithGoogle, signOut, loading: authLoading } = useFirebase();
+  const { user, session, signInWithGoogle, signOut, loading: authLoading } = useFirebase();
   const [env, setEnv] = useState('Production (acc.onegodian.com)');
-  const [operator, setCurrentOperator] = useState(getOperator());
   const [showOperatorMenu, setShowOperatorMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-
-  const handleSwitchOperator = (actor: string, role: string) => {
-    setOperator(actor, role);
-    setCurrentOperator({ actor, role });
-    setShowOperatorMenu(false);
-  };
 
   return (
     <header className="h-14 bg-[#070b14] border-b border-[#1e293b] flex items-center justify-between px-2.5 sm:px-4 z-20 shrink-0 select-none">
@@ -216,10 +208,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
             <div className="text-left hidden md:block">
               <div className="text-slate-200 font-medium leading-none text-[11px] truncate max-w-[110px]">
-                {user?.displayName || user?.email || operator.actor}
+                {user?.displayName || user?.email || session?.actorId || "Unverified"}
               </div>
               <div className="text-[9px] font-mono text-[#d4af37] leading-tight flex items-center gap-1">
-                {operator.role}
+                {session?.role || "Unverified"}
                 {user && <Flame className="w-2.5 h-2.5 text-amber-400 inline" />}
               </div>
             </div>
@@ -234,8 +226,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <span className="flex items-center gap-1 text-amber-300">
                     <Flame className="w-3 h-3 text-amber-400" /> Firebase Auth
                   </span>
-                  <span className={isFirebaseReady ? 'text-emerald-400' : 'text-slate-400'}>
-                    {isFirebaseReady ? 'Firestore Ready' : 'Connecting...'}
+                  <span className={session ? 'text-emerald-400' : 'text-slate-400'}>
+                    {session ? 'ACC verified' : 'Not authorized'}
                   </span>
                 </div>
                 {user ? (
@@ -243,7 +235,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <div className="text-slate-200 font-medium truncate text-[11px]">{user.displayName || 'Authorized Operator'}</div>
                     <div className="text-slate-400 text-[10px] font-mono truncate">{user.email}</div>
                     <div className="text-[9px] font-mono text-emerald-400 flex items-center gap-1">
-                      <CheckCircle2 className="w-2.5 h-2.5" /> Google Verified UID: {user.uid.slice(0, 8)}...
+                      <CheckCircle2 className="w-2.5 h-2.5" /> ACC verified UID: {session?.actorId.slice(0, 8)}...
                     </div>
                     <button
                       onClick={() => { signOut(); setShowOperatorMenu(false); }}
@@ -266,30 +258,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 )}
               </div>
 
-              <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider px-1 py-1">
-                Simulate Operator Role (RBAC)
-              </div>
-              <div className="space-y-1">
-                {[
-                  { actor: 'onegodian_admin', role: 'super_admin', label: 'Super Admin (Full Root)' },
-                  { actor: 'domain_lead_01', role: 'domain_lead', label: 'Domain Lead (Autonomous Systems)' },
-                  { actor: 'acc_operator_01', role: 'acc_operator', label: 'ACC Operator (Site Reliability)' },
-                  { actor: 'compliance_obs', role: 'observer', label: 'Compliance Observer (Read-Only)' }
-                ].map((item) => (
-                  <button
-                    key={item.role}
-                    onClick={() => handleSwitchOperator(item.actor, item.role)}
-                    className={`w-full text-left px-2.5 py-2 rounded flex items-center justify-between text-xs font-mono transition-colors min-h-[38px] ${
-                      operator.role === item.role
-                        ? 'bg-[#141d30] text-[#d4af37] font-semibold border border-[#d4af37]/30'
-                        : 'text-slate-300 hover:bg-[#141d30]'
-                    }`}
-                  >
-                    <span className="truncate pr-2">{item.label}</span>
-                    {operator.role === item.role && <CheckCircle2 className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />}
-                  </button>
-                ))}
-              </div>
+              <p className="text-[10px] text-slate-400 px-1">Roles are assigned and verified by the ACC server.</p>
             </div>
           )}
         </div>

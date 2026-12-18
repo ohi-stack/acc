@@ -28,12 +28,13 @@ if (dialect === 'mysql') {
   }
 }
 
-const apiKey = requireValue('API_KEY');
-if (apiKey && apiKey.length < 24) failures.push('API_KEY must contain at least 24 characters');
-requireValue('ACC_OPERATOR_ID');
-const operatorRole = requireValue('ACC_OPERATOR_ROLE');
-if (operatorRole && !['super_admin', 'domain_lead', 'acc_operator', 'observer'].includes(operatorRole)) {
-  failures.push(`ACC_OPERATOR_ROLE is invalid: ${operatorRole}`);
+// Use the same compiled config validator as the production runtime. Never
+// echo the membership map, credential or underlying validation exception.
+if (fs.existsSync('dist/config/env.js')) {
+  try { await import('../dist/config/env.js'); }
+  catch { failures.push('Authentication/runtime configuration is invalid; check server-managed UID membership, legacy service settings, and production restrictions.'); }
+} else {
+  failures.push('Required runtime configuration artifact is missing.');
 }
 
 const cors = requireValue('ALLOW_CORS_ORIGIN');
@@ -58,6 +59,8 @@ console.log(JSON.stringify({
   productionDatabase: dialect === 'mysql' ? 'configured-mysql-mariadb' : 'configured-remote-postgresql',
   apiAuthenticationRequired: true,
   authorityIdentityServerBound: true,
+  firebaseMembershipConfigured: true,
+  liveCredentialValidation: false,
   corsRestricted: true,
   baselineDemoSeedEnabled: false,
   schemaPackaged: true,

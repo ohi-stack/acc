@@ -4,11 +4,11 @@ import path from 'path';
 import fs from 'fs';
 import { v1Router } from './api/v1.routes';
 import { errorHandler } from './middleware/error-handler';
-import { apiAuth } from './middleware/api-auth';
+import { apiAuth, createApiAuth, VerifyIdToken } from './middleware/api-auth';
 import { env } from './config/env';
 import { postgresHealth } from './db/postgres';
 
-export function createApp() {
+export function createApp(options: { verifyIdToken?: VerifyIdToken } = {}) {
   const app = express();
 
   app.use(helmet({
@@ -21,7 +21,6 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   const publicDir = path.resolve(process.cwd(), 'public');
-  app.use(express.static(publicDir));
 
   app.get(['/health', '/healthz'], (_req: Request, res: Response) => {
     res.status(200).json({
@@ -59,9 +58,10 @@ export function createApp() {
     environment: env.NODE_ENV
   }));
 
-  // The operational API is private. Production identity/role is bound to the
-  // server-side API key configuration and cannot be elevated by request headers.
-  app.use('/api/v1', apiAuth, v1Router);
+  // Runtime callers do not inject a verifier. Explicit dependency injection lets
+  // isolated contract tests exercise the real router without Firebase credentials.
+  app.use('/api/v1', options.verifyIdToken ? createApiAuth(options.verifyIdToken) : apiAuth, v1Router);
+  app.use(express.static(publicDir));
 
   const spaRoutes = [
     '/',

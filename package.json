@@ -9,7 +9,7 @@
     "build:client": "npm run build:bundle && tsc && npm run build:schema",
     "build:schema": "node scripts/copy-schema.mjs",
     "build": "npm run build:client",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc -p tsconfig.client.json",
     "lint": "tsc --noEmit",
     "start": "node dist/index.js",
     "preflight:production": "node scripts/preflight-production.mjs",
