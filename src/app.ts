@@ -96,6 +96,8 @@ export function createApp() {
     '/audit/*',
     '/status',
     '/docs',
+    '/obi1',
+    '/obi1/*',
     '/settings',
     '/account'
   ];

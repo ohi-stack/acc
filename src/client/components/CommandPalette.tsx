@@ -27,6 +27,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
   if (!isOpen) return null;
 
   const actions = [
+    { label: 'OBI-1™ Public Reference Library', icon: FileSpreadsheet, route: '/obi1', cat: 'Documentation' },
     { label: 'Go to Command Center', icon: Terminal, route: '/console/command', cat: 'Navigation' },
     { label: 'Go to Dashboard', icon: Terminal, route: '/console/dashboard', cat: 'Navigation' },
     { label: 'Open Oru’Valen Intelligence Twin', icon: Brain, route: '/oruvalen', cat: 'Intelligence' },

@@ -80,6 +80,9 @@ jobs:
       - name: Built runtime smoke test
         run: npm run test:smoke
 
+      - name: OBI-1 public reference coverage
+        run: npm run test:obi1
+
       - name: Safe startup diagnostics
         run: node scripts/startup-error-contract.mjs
 

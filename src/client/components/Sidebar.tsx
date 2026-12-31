@@ -108,6 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const bottomNavItems = [
     { label: 'Documentation', route: '/docs', icon: BookOpen },
+    { label: 'OBI-1™ Reference', route: '/obi1', icon: BookOpen },
     { label: 'Settings', route: '/settings', icon: Settings },
     { label: 'Account', route: '/account', icon: UserCircle }
   ];

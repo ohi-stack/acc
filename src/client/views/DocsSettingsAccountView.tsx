@@ -13,6 +13,7 @@ export const DocsView: React.FC = () => {
         <p className="text-slate-400 text-xs mt-1">Operational guidelines for ONEGODIAN, LLC OHI-ACC™ — Agent Command Console</p>
       </div>
 
+      <a href="/obi1" className="block rounded-xl border border-cyan-600/50 bg-[#0d1322] p-4 text-cyan-300 hover:underline">Explore OBI-1™ public architecture and reference content</a>
       <div className="space-y-4">
         <div className="bg-[#0d1322] border border-[#1e293b] rounded-xl p-4 space-y-2">
           <div className="text-sm font-bold text-slate-100">1. Core Execution Separation</div>

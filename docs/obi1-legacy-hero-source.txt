@@ -1,0 +1,293 @@
+<!-- OBI-1 Hero Animation (single-file, no dependencies) -->
+<div class="obi1-hero">
+  <canvas id="obi1Canvas" aria-hidden="true"></canvas>
+
+  <div class="obi1-hero-content">
+    <div class="obi1-kicker">OBI-1™</div>
+    <h1>Governed Execution Infrastructure</h1>
+    <p>Policy-bound. Deterministic. Auditable.</p>
+    <div class="obi1-hero-actions">
+      <a class="obi1-btn primary" href="/get-started/">Request Access</a>
+      <a class="obi1-btn ghost" href="/architecture/">View Architecture</a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .obi1-hero{
+    position:relative;
+    min-height: 520px;
+    border-radius: 18px;
+    overflow:hidden;
+    background: radial-gradient(900px 420px at 20% 10%, rgba(255,255,255,.08), transparent 60%),
+                radial-gradient(700px 380px at 90% 20%, rgba(255,255,255,.06), transparent 55%),
+                linear-gradient(180deg, rgba(7,28,42,.96), rgba(7,28,42,.98));
+    box-shadow: 0 10px 40px rgba(0,0,0,.35);
+  }
+  #obi1Canvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+    filter: saturate(1.05);
+  }
+  .obi1-hero-content{
+    position:relative;
+    z-index:2;
+    padding: clamp(22px, 4vw, 56px);
+    max-width: 980px;
+  }
+  .obi1-kicker{
+    display:inline-block;
+    letter-spacing:.18em;
+    font-weight:700;
+    font-size: 12px;
+    opacity:.85;
+    padding: 10px 12px;
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    background: rgba(0,0,0,.14);
+  }
+  .obi1-hero h1{
+    margin: 16px 0 10px;
+    font-size: clamp(28px, 4.2vw, 56px);
+    line-height: 1.05;
+    color: rgba(255,255,255,.95);
+  }
+  .obi1-hero p{
+    margin: 0 0 20px;
+    max-width: 62ch;
+    font-size: clamp(14px, 1.6vw, 18px);
+    color: rgba(255,255,255,.78);
+  }
+  .obi1-hero-actions{ display:flex; gap:12px; flex-wrap:wrap; }
+
+  .obi1-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding: 12px 16px;
+    border-radius: 12px;
+    text-decoration:none;
+    font-weight:700;
+    border:1px solid rgba(255,255,255,.16);
+    color: rgba(255,255,255,.92);
+    background: rgba(0,0,0,.16);
+    backdrop-filter: blur(6px);
+    transition: transform .2s ease, background .2s ease, border-color .2s ease, opacity .2s ease;
+    will-change: transform;
+  }
+  .obi1-btn:hover{ transform: translateY(-1px); border-color: rgba(255,255,255,.28); background: rgba(0,0,0,.22); }
+  .obi1-btn.primary{ background: rgba(255,255,255,.14); }
+  .obi1-btn.ghost{ opacity:.92; }
+
+  /* Subtle vignette */
+  .obi1-hero::after{
+    content:"";
+    position:absolute;
+    inset:-2px;
+    background: radial-gradient(1200px 520px at 50% 20%, transparent 35%, rgba(0,0,0,.28) 75%);
+    z-index:1;
+    pointer-events:none;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    #obi1Canvas{ display:none; }
+  }
+</style>
+
+<script>
+(() => {
+  const canvas = document.getElementById("obi1Canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d", { alpha: true });
+
+  // Respect reduced motion
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) return;
+
+  // DPR-aware sizing
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width  = Math.floor(r.width  * dpr);
+    canvas.height = Math.floor(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+
+  // Simple seeded RNG (stable look per load)
+  let seed = 1234567;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  const state = {
+    t: 0,
+    particles: [],
+    gridPhase: 0,
+  };
+
+  function initParticles() {
+    const r = canvas.getBoundingClientRect();
+    const area = r.width * r.height;
+    const count = Math.max(28, Math.min(70, Math.floor(area / 18000)));
+    state.particles = [];
+    for (let i = 0; i < count; i++) {
+      const baseR = 0.8 + rnd() * 1.8;
+      state.particles.push({
+        x: rnd() * r.width,
+        y: rnd() * r.height,
+        vx: (rnd() - 0.5) * 0.18,
+        vy: (rnd() - 0.5) * 0.18,
+        r: baseR,
+        a: 0.28 + rnd() * 0.35,
+        w: 0.6 + rnd() * 0.9,     // wobble frequency
+        o: rnd() * Math.PI * 2,   // orbit phase
+      });
+    }
+  }
+  initParticles();
+  window.addEventListener("resize", initParticles, { passive: true });
+
+  function drawGrid(w, h, t) {
+    // Subtle moving grid with diagonal sweep
+    const spacing = 46;
+    const drift = (t * 16) % spacing;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    // base grid
+    ctx.strokeStyle = "rgba(255,255,255,0.05)";
+    ctx.lineWidth = 1;
+
+    for (let x = -spacing; x < w + spacing; x += spacing) {
+      ctx.beginPath();
+      ctx.moveTo(x + drift, 0);
+      ctx.lineTo(x + drift, h);
+      ctx.stroke();
+    }
+    for (let y = -spacing; y < h + spacing; y += spacing) {
+      ctx.beginPath();
+      ctx.moveTo(0, y + drift);
+      ctx.lineTo(w, y + drift);
+      ctx.stroke();
+    }
+
+    // diagonal sweep lines (very faint)
+    ctx.strokeStyle = "rgba(255,255,255,0.035)";
+    for (let d = -h; d < w; d += spacing * 2.2) {
+      ctx.beginPath();
+      ctx.moveTo(d + (t * 22), 0);
+      ctx.lineTo(d + (t * 22) + h, h);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawLinks(w, h) {
+    // Light network links between nearby particles
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineWidth = 1;
+
+    const p = state.particles;
+    for (let i = 0; i < p.length; i++) {
+      for (let j = i + 1; j < p.length; j++) {
+        const dx = p[i].x - p[j].x;
+        const dy = p[i].y - p[j].y;
+        const dist = Math.hypot(dx, dy);
+        const max = 150;
+        if (dist < max) {
+          const a = (1 - dist / max) * 0.10;
+          ctx.strokeStyle = `rgba(255,255,255,${a})`;
+          ctx.beginPath();
+          ctx.moveTo(p[i].x, p[i].y);
+          ctx.lineTo(p[j].x, p[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function step(ts) {
+    const r = canvas.getBoundingClientRect();
+    const w = r.width, h = r.height;
+
+    // Time
+    state.t = ts * 0.001;
+
+    // Clear
+    ctx.clearRect(0, 0, w, h);
+
+    // Background glow blobs (very subtle)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const g1 = ctx.createRadialGradient(w * 0.22, h * 0.18, 0, w * 0.22, h * 0.18, Math.max(w, h) * 0.55);
+    g1.addColorStop(0, "rgba(255,255,255,0.08)");
+    g1.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, w, h);
+
+    const g2 = ctx.createRadialGradient(w * 0.86, h * 0.22, 0, w * 0.86, h * 0.22, Math.max(w, h) * 0.52);
+    g2.addColorStop(0, "rgba(255,255,255,0.06)");
+    g2.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g2;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+
+    // Grid
+    drawGrid(w, h, state.t);
+
+    // Update particles
+    for (const pt of state.particles) {
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+
+      // Soft wrap
+      if (pt.x < -20) pt.x = w + 20;
+      if (pt.x > w + 20) pt.x = -20;
+      if (pt.y < -20) pt.y = h + 20;
+      if (pt.y > h + 20) pt.y = -20;
+
+      // Orbit wobble (micro)
+      const wob = Math.sin(state.t * pt.w + pt.o) * 1.2;
+      pt._ox = wob;
+      pt._oy = Math.cos(state.t * pt.w + pt.o) * 1.2;
+    }
+
+    // Links
+    drawLinks(w, h);
+
+    // Draw particles
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const pt of state.particles) {
+      const x = pt.x + pt._ox;
+      const y = pt.y + pt._oy;
+
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, pt.r * 10);
+      glow.addColorStop(0, `rgba(255,255,255,${pt.a})`);
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, pt.r * 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, pt.a + 0.20)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    requestAnimationFrame(step);
+  }
+
+  requestAnimationFrame(step);
+})();
+</script>
