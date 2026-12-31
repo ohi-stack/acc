@@ -41,6 +41,12 @@ These routes are backed by the current application router and should be treated 
 ├── /audit/*
 ├── /status
 ├── /docs
+├── /obi1
+│   └── /obi1/:reference (36 source-labeled entries)
+│   ├── /obi1/archive
+│   ├── /obi1/archive/post/:id (163 published articles)
+│   ├── /obi1/archive/page/:id (141 published page records)
+│   └── /obi1/archive/media/:id (219 returned of 235 attachments; metadata)
 ├── /settings
 └── /account
 ```

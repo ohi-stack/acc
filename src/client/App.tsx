@@ -27,6 +27,7 @@ import { VerificationView } from './views/VerificationView';
 import { AuditView } from './views/AuditView';
 import { SystemHealthView } from './views/SystemHealthView';
 import { DocsView, SettingsView, AccountView } from './views/DocsSettingsAccountView';
+import { OBI1View } from './views/OBI1View';
 import { api } from './api';
 
 export const App: React.FC = () => {
@@ -71,6 +72,9 @@ export const App: React.FC = () => {
   };
 
   const renderCurrentView = () => {
+    if (currentRoute === '/obi1' || currentRoute.startsWith('/obi1/')) {
+      return <OBI1View currentRoute={currentRoute} onNavigate={navigate} />;
+    }
     if (currentRoute.startsWith('/console/command')) {
       return <CommandCenterView onNavigate={navigate} onRefreshApprovals={refreshPendingApprovals} />;
     }

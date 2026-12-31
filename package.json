@@ -15,9 +15,10 @@
     "preflight:production": "node scripts/preflight-production.mjs",
     "test:smoke": "node scripts/smoke-runtime.mjs",
     "test:auth": "node scripts/auth-contract.mjs",
-    "test": "npm run check && npm run build && npm run test:smoke && npm run test:auth && npm run test:mysql:contract",
+    "test": "npm run check && npm run build && npm run test:smoke && npm run test:auth && npm run test:mysql:contract && npm run test:obi1",
     "build:bundle": "esbuild src/client/index.tsx --bundle --outfile=public/bundle.js --format=esm --jsx=automatic --minify",
     "postinstall": "npm run build",
+    "test:obi1": "node scripts/obi1-contract.mjs && node --import tsx scripts/obi1-render-contract.tsx && node --import tsx scripts/obi1-archive-contract.tsx",
     "test:mysql:contract": "node scripts/mysql-contract.mjs",
     "test:mysql": "node scripts/mysql-integration.mjs"
   },

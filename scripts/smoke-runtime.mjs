@@ -44,6 +44,25 @@ try {
   const ready = await waitFor('/ready');
   if (ready.status !== 'ready') throw new Error(`runtime not ready: ${JSON.stringify(ready)}`);
 
+  // Entry-point integration: the real Express runtime serves the built SPA
+  // and asset for both the public reference home and a deep link.
+  for (const path of ['/obi1', '/obi1/ocp', '/obi1/nonexistent', '/obi1/archive', '/obi1/archive/post/2159', '/obi1/archive/page/1336', '/obi1/archive/media/1349']) {
+    const response = await fetch(base + path);
+    const html = await response.text();
+    if (!response.ok || !html.includes('id="root"') || !html.includes('bundle.js')) {
+      throw new Error('OBI-1 SPA shell unavailable: ' + path);
+    }
+  }
+  const bundle = await fetch(base + '/bundle.js');
+  const bundleText = await bundle.text();
+  if (!bundle.ok || !bundleText.includes('Governed Execution Infrastructure') || !bundleText.includes('OBI-1')) {
+    throw new Error('built OBI-1 client bundle missing');
+  }
+
+  for (const asset of ['/obi1-assets/logo.webp', '/obi1-assets/hero.webp']) {
+    const response=await fetch(base+asset);
+    if(!response.ok || !response.headers.get('content-type')?.includes('image/webp')) throw new Error('OBI-1 image unavailable: '+asset);
+  }
   console.log(JSON.stringify({
     status: 'PASS',
     service: 'OHI-ACC',
